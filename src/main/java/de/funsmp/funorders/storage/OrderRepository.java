@@ -32,6 +32,12 @@ public final class OrderRepository implements AutoCloseable {
                   FOREIGN KEY(order_id) REFERENCES orders(id))
                 """);
             s.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS refunds(
+                  id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL UNIQUE,
+                  player TEXT NOT NULL, amount TEXT NOT NULL, state TEXT NOT NULL, created_at INTEGER NOT NULL,
+                  FOREIGN KEY(order_id) REFERENCES orders(id))
+                """);
+            s.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS transactions(
                   id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, player TEXT NOT NULL,
                   kind TEXT NOT NULL, amount TEXT NOT NULL, created_at INTEGER NOT NULL)
@@ -117,7 +123,7 @@ public final class OrderRepository implements AutoCloseable {
                 try(PreparedStatement u=connection.prepareStatement("UPDATE orders SET status='CANCELLED',remaining=0,reserved='0' WHERE id=? AND status='OPEN'")) {
                     u.setLong(1,id); if(u.executeUpdate()!=1) { connection.rollback(); return null; }
                 }
-                transaction(id,owner,"REFUND",refund); connection.commit(); return refund;
+                transaction(id,owner,"REFUND",refund); if(refund.signum()>0) insertRefund(id,owner,refund); connection.commit(); return refund;
             }
         } catch(SQLException ex){connection.rollback();throw ex;} finally{connection.setAutoCommit(true);}
     }
@@ -183,6 +189,40 @@ public final class OrderRepository implements AutoCloseable {
         }
     }
 
+    private void insertRefund(long orderId,UUID player,BigDecimal amount)throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("INSERT INTO refunds(order_id,player,amount,state,created_at) VALUES(?,?,?,'PENDING',?)")) {
+            p.setLong(1,orderId);p.setString(2,player.toString());p.setString(3,amount.toPlainString());p.setLong(4,System.currentTimeMillis());p.executeUpdate();
+        }
+    }
+
+    public synchronized List<Refund> pendingRefunds() throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("SELECT id,player,amount FROM refunds WHERE state='PENDING' ORDER BY id")) {
+            try(ResultSet r=p.executeQuery()) {
+                List<Refund> result=new ArrayList<>();
+                while(r.next())result.add(new Refund(r.getLong("id"),UUID.fromString(r.getString("player")),new BigDecimal(r.getString("amount"))));
+                return result;
+            }
+        }
+    }
+
+    public synchronized void beginRefund(long id)throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("UPDATE refunds SET state='PROCESSING' WHERE id=? AND state='PENDING'")) {
+            p.setLong(1,id);if(p.executeUpdate()!=1)throw new SQLException("Refund is already processing or settled");
+        }
+    }
+
+    public synchronized void markRefundPaid(long id)throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("UPDATE refunds SET state='PAID' WHERE id=? AND state='PROCESSING'")) {
+            p.setLong(1,id);if(p.executeUpdate()!=1)throw new SQLException("Refund is not processing");
+        }
+    }
+
+    public synchronized void resetRefundPending(long id)throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("UPDATE refunds SET state='PENDING' WHERE id=? AND state='PROCESSING'")) {
+            p.setLong(1,id);if(p.executeUpdate()!=1)throw new SQLException("Refund is not processing");
+        }
+    }
+
     public synchronized List<Order> expired() throws SQLException {
         try(PreparedStatement p=connection.prepareStatement("SELECT * FROM orders WHERE status='OPEN' AND expires_at<=?")) {
             p.setLong(1,System.currentTimeMillis()); try(ResultSet r=p.executeQuery()){List<Order> out=new ArrayList<>();while(r.next())out.add(map(r));return out;}
@@ -196,7 +236,7 @@ public final class OrderRepository implements AutoCloseable {
                 if(!r.next()||!r.getString("status").equals("OPEN")){connection.rollback();return null;}
                 UUID owner=UUID.fromString(r.getString("owner"));BigDecimal refund=new BigDecimal(r.getString("reserved"));
                 try(PreparedStatement u=connection.prepareStatement("UPDATE orders SET status='EXPIRED',remaining=0,reserved='0' WHERE id=? AND status='OPEN'")){u.setLong(1,id);if(u.executeUpdate()!=1){connection.rollback();return null;}}
-                transaction(id,owner,"REFUND",refund);connection.commit();return refund;
+                transaction(id,owner,"REFUND",refund); if(refund.signum()>0) insertRefund(id,owner,refund); connection.commit();return refund;
             }
         }catch(SQLException ex){connection.rollback();throw ex;}finally{connection.setAutoCommit(true);}
     }
