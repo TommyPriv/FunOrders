@@ -92,6 +92,46 @@ public final class OrderMenu implements Listener {
         return switch(current){case "newest"->"price";case "price"->"quantity";case "quantity"->"oldest";default->"newest";};
     }
 
+    @EventHandler
+    public void chat(AsyncPlayerChatEvent event) {
+        Draft draft=drafts.get(event.getPlayer().getUniqueId());
+        if(draft==null)return;
+        event.setCancelled(true);
+        String input=event.getMessage().trim();
+        if(input.equalsIgnoreCase("cancel")) {
+            drafts.remove(event.getPlayer().getUniqueId());
+            event.getPlayer().sendMessage(mini.deserialize("<gray>Order creation cancelled."));
+            return;
+        }
+        if(draft.phase==0) {
+            try {
+                int amount=Integer.parseInt(input);
+                if(amount<1)throw new NumberFormatException();
+                draft.amount=amount;draft.phase=1;
+                event.getPlayer().sendMessage(mini.deserialize("<aqua>Enter the price per item in coins, e.g. 12.50, or type cancel."));
+            } catch(NumberFormatException ex) {
+                event.getPlayer().sendMessage(mini.deserialize("<red>Enter a valid positive whole-number quantity."));
+            }
+            return;
+        }
+        final BigDecimal price;
+        try { price=new BigDecimal(input); }
+        catch(NumberFormatException ex) {
+            event.getPlayer().sendMessage(mini.deserialize("<red>Enter a valid price such as 12.50, or type cancel."));
+            return;
+        }
+        drafts.remove(event.getPlayer().getUniqueId());
+        Bukkit.getScheduler().runTask(plugin,()->{
+            try {
+                long id=service.create(event.getPlayer(),draft.amount,price);
+                event.getPlayer().sendMessage(mini.deserialize("<green>Order #"+id+" published. The full maximum amount was reserved."));
+            } catch(Exception ex) {
+                event.getPlayer().sendMessage(mini.deserialize("<red>Order creation failed. Check your item, price and available funds."));
+                plugin.getLogger().warning("GUI order creation failed for "+event.getPlayer().getUniqueId()+": "+ex.getMessage());
+            }
+        });
+    }
+
     @EventHandler public void click(InventoryClickEvent event){
         if(!(event.getWhoClicked() instanceof Player player)||!(event.getInventory().getHolder() instanceof Holder holder))return;
         event.setCancelled(true);
