@@ -11,16 +11,23 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.math.BigDecimal;
 
 public final class OrderMenu implements Listener {
     private final FunOrdersPlugin plugin;
     private final OrderService service;
     private final MiniMessage mini=MiniMessage.miniMessage();
+    private static final class Draft { volatile int phase; int amount; }
+    private final Map<UUID,Draft> drafts=new ConcurrentHashMap<>();
     public OrderMenu(FunOrdersPlugin plugin,OrderService service){this.plugin=plugin;this.service=service;}
 
     private static final class Holder implements InventoryHolder {
@@ -60,6 +67,7 @@ public final class OrderMenu implements Listener {
             inv.setItem(47,button(Material.HOPPER,"<gray>Sort: <aqua>"+sort));
             inv.setItem(49,button(Material.BOOK,"<white>Page "+(page+1)));
             inv.setItem(51,button(Material.PLAYER_HEAD,"<aqua>My orders (see /orders own)"));
+            inv.setItem(52,button(Material.EMERALD,"<green>Create order"));
             inv.setItem(53,button(Material.ARROW,"<yellow>Next page"));
             player.openInventory(inv);
         }catch(Exception ex){plugin.getLogger().warning("Could not open orders menu: "+ex.getMessage());}
@@ -110,7 +118,11 @@ public final class OrderMenu implements Listener {
         }else if(slot==53)open(player,holder.page+1,holder.sort);
         else if(slot==45)open(player,Math.max(0,holder.page-1),holder.sort);
         else if(slot==47)open(player,0,nextSort(holder.sort));
-        else if(slot==51){
+        else if(slot==52){
+            if(!player.hasPermission("funorders.create")){player.sendMessage(mini.deserialize("<red>You cannot create orders."));return;}
+            Draft draft=new Draft();drafts.put(player.getUniqueId(),draft);player.closeInventory();
+            player.sendMessage(mini.deserialize("<white>Fun</white><aqua>Orders</aqua> <dark_gray>»</dark_gray> <white>Hold the exact item in your main hand. Enter the quantity in chat, or type cancel."));
+        }else if(slot==51){
             try{
                 List<Order> own=service.own(player.getUniqueId());
                 player.sendMessage(mini.deserialize("<aqua>Your orders: <white>"+own.stream().map(o->"#"+o.id()+" "+o.material()+" "+o.remaining()+"/"+o.amount()+" ("+o.status()+")").toList()));
