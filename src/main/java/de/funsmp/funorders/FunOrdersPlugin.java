@@ -34,6 +34,7 @@ public final class FunOrdersPlugin extends JavaPlugin {
         getCommand("orders").setExecutor(new OrdersCommand(this,orders,menu));
         getCommand("orders").setTabCompleter(new OrdersCommand(this,orders,menu));
         Bukkit.getPluginManager().registerEvents(menu,this);
+        orders.processRefunds();
         Bukkit.getScheduler().runTaskTimer(this,orders::expire,1200L,1200L);
         getLogger().info("FunOrders enabled.");
     }
