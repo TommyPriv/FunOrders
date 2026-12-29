@@ -30,7 +30,7 @@ The database is stored at `plugins/FunOrders/orders.db` using SQLite WAL mode.
 |---|---|
 | `/orders` | Open the order market |
 | `/orders create <amount> <price-per-item>` | Create an order for the item in your main hand |
-| `/orders own` | List your orders |
+| `/orders own` | List your orders |\n| `/orders search <material>` | Find open orders for a material |
 | `/orders cancel <id>` | Cancel an open order and refund its remaining reserve |
 | `/orders reload` | Reload configuration and messages |
 
@@ -45,7 +45,7 @@ The database is stored at `plugins/FunOrders/orders.db` using SQLite WAL mode.
 
 ## Vault
 
-Vault is a soft dependency at runtime. A Vault-compatible provider is required for monetary operations. The plugin withdraws the full order budget at creation, then deposits payouts and refunds through Vault.
+Vault is a soft dependency at runtime. A Vault-compatible provider is required for monetary operations. The plugin withdraws the full order budget at creation, then deposits payouts and refunds through Vault. Vault exposes double-based transactions rather than an idempotent transaction API, so no plugin can guarantee mathematically exactly-once settlement across a process crash between a successful Vault deposit and the SQLite state update. Review server logs and pending delivery records after an economy-provider failure before manually retrying.
 
 ## Configuration
 
