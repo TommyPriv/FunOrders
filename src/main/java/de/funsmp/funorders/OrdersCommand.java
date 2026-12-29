@@ -46,7 +46,7 @@ public final class OrdersCommand implements CommandExecutor, TabCompleter {
             case "cancel" -> {
                 if(!(sender instanceof Player p)||args.length<2){send(sender,"usage");return true;}
                 if(!p.hasPermission("funorders.use")){send(sender,"no-permission");return true;}
-                try{if(service.cancel(p,Long.parseLong(args[1])))sender.sendMessage(mini.deserialize("<green>Order cancelled and remaining funds refunded."));else send(sender,"not-found");}
+                try{if(service.cancel(p,Long.parseLong(args[1])))sender.sendMessage(mini.deserialize("<green>Order cancelled. Remaining funds have been queued for refund processing."));else send(sender,"not-found");}
                 catch(Exception ex){send(sender,"generic-error");}
             }
             case "reload" -> {
