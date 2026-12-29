@@ -73,8 +73,18 @@ public final class OrderRepository implements AutoCloseable {
     }
 
     public synchronized List<Order> openOrders(String material, int limit) throws SQLException {
+        return openOrders(material,limit,"newest");
+    }
+
+    public synchronized List<Order> openOrders(String material, int limit, String sort) throws SQLException {
+        String ordering=switch(sort==null?"newest":sort.toLowerCase(Locale.ROOT)) {
+            case "price" -> "price_each DESC,created_at DESC";
+            case "quantity" -> "remaining DESC,created_at DESC";
+            case "oldest" -> "created_at ASC";
+            default -> "created_at DESC";
+        };
         String sql="SELECT * FROM orders WHERE status='OPEN' AND remaining>0 AND expires_at>? " +
-                (material == null ? "" : "AND material=? ") + "ORDER BY created_at DESC LIMIT ?";
+                (material == null ? "" : "AND material=? ") + "ORDER BY "+ordering+" LIMIT ?";
         try(PreparedStatement p=connection.prepareStatement(sql)) {
             int i=1; p.setLong(i++,System.currentTimeMillis()); if(material!=null)p.setString(i++,material);
             p.setInt(i,limit); try(ResultSet r=p.executeQuery()){ List<Order> out=new ArrayList<>(); while(r.next())out.add(map(r)); return out; }
