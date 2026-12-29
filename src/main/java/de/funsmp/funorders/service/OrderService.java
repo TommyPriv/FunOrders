@@ -74,17 +74,19 @@ public final class OrderService {
             BigDecimal payout=gross.multiply(BigDecimal.ONE.subtract(feeRate.movePointLeft(2))).setScale(2,RoundingMode.DOWN);
             if(offered.getAmount()==amount)supplier.getInventory().setItemInMainHand(null);
             else {offered.setAmount(offered.getAmount()-amount);supplier.getInventory().setItemInMainHand(offered);}
+            long deliveryId;
             try {
-                long deliveryId=repository.completeDelivery(id,supplier.getUniqueId(),amount,gross,ItemRules.encode(transfer));
+                deliveryId=repository.completeDelivery(id,supplier.getUniqueId(),amount,gross,ItemRules.encode(transfer));
             } catch(Exception ex) {
                 Map<Integer,ItemStack> leftovers=supplier.getInventory().addItem(transfer);
                 leftovers.values().forEach(item->supplier.getWorld().dropItemNaturally(supplier.getLocation(),item));
                 throw ex;
             }
             if(payout.signum()>0&&!economy.deposit(supplier.getUniqueId(),payout)) {
-                plugin.getLogger().severe("Payout failed for delivery on order #"+id+"; persisted delivery requires staff reconciliation.");
+                plugin.getLogger().severe("Payout failed for delivery on order #"+id+"; delivery remains PENDING for staff reconciliation.");
                 return false;
             }
+            repository.markDeliveryPaid(deliveryId);
             return true;
         } finally {inFlight.remove(id);}
     }
