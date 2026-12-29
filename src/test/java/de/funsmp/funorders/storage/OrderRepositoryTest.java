@@ -49,6 +49,13 @@ class OrderRepositoryTest {
             assertEquals(new BigDecimal("4800.00"),db.cancel(id,buyer));
             assertNull(db.cancel(id,buyer));
             assertEquals("CANCELLED",db.find(id).orElseThrow().status());
+            var refunds=db.pendingRefunds();
+            assertEquals(1,refunds.size());
+            assertEquals(new BigDecimal("4800.00"),refunds.getFirst().amount());
+            db.beginRefund(refunds.getFirst().id());
+            assertThrows(java.sql.SQLException.class,()->db.beginRefund(refunds.getFirst().id()));
+            db.markRefundPaid(refunds.getFirst().id());
+            assertTrue(db.pendingRefunds().isEmpty());
         }
     }
 
@@ -63,6 +70,7 @@ class OrderRepositoryTest {
             assertEquals(new BigDecimal("15.00"),db.expire(id));
             assertNull(db.expire(id));
             assertEquals("EXPIRED",db.find(id).orElseThrow().status());
+            assertEquals(new BigDecimal("15.00"),db.pendingRefunds().getFirst().amount());
         }
     }
 
