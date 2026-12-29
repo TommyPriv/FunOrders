@@ -57,7 +57,25 @@ public final class OrderService {
 
     public boolean cancel(Player player,long id)throws Exception {
         BigDecimal refund=repository.cancel(id,player.getUniqueId());
-        return refund!=null && (refund.signum()==0 || economy.deposit(player.getUniqueId(),refund));
+        if(refund==null)return false;
+        processRefunds();
+        return true;
+    }
+
+    public void processRefunds() {
+        try {
+            for(var refund:repository.pendingRefunds()) {
+                repository.beginRefund(refund.id());
+                if(economy.deposit(refund.player(),refund.amount())) {
+                    repository.markRefundPaid(refund.id());
+                } else {
+                    repository.resetRefundPending(refund.id());
+                    plugin.getLogger().warning("Refund #"+refund.id()+" remains pending for "+refund.player()+" amount "+refund.amount());
+                }
+            }
+        } catch(Exception ex) {
+            plugin.getLogger().severe("Refund processing stopped: "+ex.getMessage());
+        }
     }
 
     public boolean deliver(Player supplier,long id,int amount)throws Exception {
@@ -104,11 +122,8 @@ public final class OrderService {
     public List<Order> own(UUID uuid)throws SQLException{return repository.own(uuid);}
     public void expire() {
         try {
-            for(Order order:repository.expired()) {
-                BigDecimal refund=repository.expire(order.id());
-                if(refund!=null&&refund.signum()>0&&!economy.deposit(order.owner(),refund))
-                    plugin.getLogger().severe("Could not refund expired order #"+order.id()+" to "+order.owner()+"; staff reconciliation required.");
-            }
+            for(Order order:repository.expired()) repository.expire(order.id());
+            processRefunds();
         } catch(Exception ex){plugin.getLogger().severe("Expiry processing failed: "+ex.getMessage());}
     }
 }
