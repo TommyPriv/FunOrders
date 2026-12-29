@@ -1,0 +1,25 @@
+orders:
+  max-open-per-player: 5
+  min-price: 0.01
+  max-price: 1000000.00
+  max-amount: 2304
+  expiry-hours: 168
+  fee-percent: 0.0
+  allow-partial-deliveries: true
+  exclude-shulker-contents: true
+  allowed-materials: []
+  blocked-materials:
+    - AIR
+    - BEDROCK
+    - BARRIER
+    - COMMAND_BLOCK
+    - CHAIN_COMMAND_BLOCK
+    - REPEATING_COMMAND_BLOCK
+database:
+  file: orders.db
+gui:
+  title: '<white>Fun</white><aqua>Orders</aqua>'
+  rows: 6
+  page-size: 45
+sounds:
+  enabled: true
