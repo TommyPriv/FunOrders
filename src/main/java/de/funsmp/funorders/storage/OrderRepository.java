@@ -22,7 +22,7 @@ public final class OrderRepository implements AutoCloseable {
                   id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, material TEXT NOT NULL,
                   amount INTEGER NOT NULL CHECK(amount>0), remaining INTEGER NOT NULL CHECK(remaining>=0),
                   price_each TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
-                  status TEXT NOT NULL, reserved TEXT NOT NULL)
+                  status TEXT NOT NULL, reserved TEXT NOT NULL, item_data TEXT NOT NULL DEFAULT '')
                 """);
             s.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS deliveries(
@@ -36,19 +36,24 @@ public final class OrderRepository implements AutoCloseable {
                   id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, player TEXT NOT NULL,
                   kind TEXT NOT NULL, amount TEXT NOT NULL, created_at INTEGER NOT NULL)
                 """);
+            try(ResultSet columns=s.executeQuery("PRAGMA table_info(orders)")) {
+                boolean hasItemData=false;
+                while(columns.next()) if(columns.getString("name").equalsIgnoreCase("item_data")) hasItemData=true;
+                if(!hasItemData) s.executeUpdate("ALTER TABLE orders ADD COLUMN item_data TEXT NOT NULL DEFAULT ''");
+            }
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_orders_status_expiry ON orders(status,expires_at)");
             s.executeUpdate("CREATE INDEX IF NOT EXISTS idx_orders_material ON orders(material,status)");
         }
     }
 
-    public synchronized long create(UUID owner, String material, int amount, BigDecimal price, long expires, BigDecimal reserve) throws SQLException {
+    public synchronized long create(UUID owner, String material, int amount, BigDecimal price, long expires, BigDecimal reserve, String itemData) throws SQLException {
         connection.setAutoCommit(false);
         try (PreparedStatement p = connection.prepareStatement(
-                "INSERT INTO orders(owner,material,amount,remaining,price_each,created_at,expires_at,status,reserved) VALUES(?,?,?,?,?,?,?,'OPEN',?)",
+                "INSERT INTO orders(owner,material,amount,remaining,price_each,created_at,expires_at,status,reserved,item_data) VALUES(?,?,?,?,?,?,?,'OPEN',?,?)",
                 Statement.RETURN_GENERATED_KEYS)) {
             long now = System.currentTimeMillis();
             p.setString(1, owner.toString()); p.setString(2, material); p.setInt(3, amount); p.setInt(4, amount);
-            p.setString(5, price.toPlainString()); p.setLong(6, now); p.setLong(7, expires); p.setString(8, reserve.toPlainString());
+            p.setString(5, price.toPlainString()); p.setLong(6, now); p.setLong(7, expires); p.setString(8, reserve.toPlainString()); p.setString(9,itemData);
             p.executeUpdate();
             try (ResultSet keys = p.getGeneratedKeys()) {
                 if (!keys.next()) throw new SQLException("No order id returned");
@@ -184,7 +189,7 @@ public final class OrderRepository implements AutoCloseable {
 
     private Order map(ResultSet r)throws SQLException {
         return new Order(r.getLong("id"),UUID.fromString(r.getString("owner")),r.getString("material"),r.getInt("amount"),r.getInt("remaining"),
-                new BigDecimal(r.getString("price_each")),r.getLong("created_at"),r.getLong("expires_at"),r.getString("status"));
+                new BigDecimal(r.getString("price_each")),r.getLong("created_at"),r.getLong("expires_at"),r.getString("status"),r.getString("item_data"));
     }
     @Override public synchronized void close() throws SQLException { connection.close(); }
 }
