@@ -107,7 +107,7 @@ public final class OrderRepository implements AutoCloseable {
         } catch(SQLException ex){connection.rollback();throw ex;} finally{connection.setAutoCommit(true);}
     }
 
-    public synchronized void completeDelivery(long orderId, UUID supplier, int amount, BigDecimal payout, String itemBlob) throws SQLException {
+    public synchronized long completeDelivery(long orderId, UUID supplier, int amount, BigDecimal payout, String itemBlob) throws SQLException {
         connection.setAutoCommit(false);
         try(PreparedStatement p=connection.prepareStatement("SELECT remaining,price_each,reserved,status FROM orders WHERE id=?")) {
             p.setLong(1,orderId); try(ResultSet r=p.executeQuery()) {
@@ -115,7 +115,7 @@ public final class OrderRepository implements AutoCloseable {
                 int remaining=r.getInt("remaining")-amount;
                 BigDecimal reserve=new BigDecimal(r.getString("reserved")).subtract(payout);
                 if(reserve.signum()<0) throw new SQLException("Reserved balance underflow");
-                try(PreparedStatement d=connection.prepareStatement("INSERT INTO deliveries(order_id,supplier,amount,total,item_blob,state,created_at) VALUES(?,?,?,?,?,'PAID',?)")) {
+                long deliveryId;\n                try(PreparedStatement d=connection.prepareStatement("INSERT INTO deliveries(order_id,supplier,amount,total,item_blob,state,created_at) VALUES(?,?,?,?,?,'PENDING',?)", Statement.RETURN_GENERATED_KEYS)) {
                     d.setLong(1,orderId); d.setString(2,supplier.toString()); d.setInt(3,amount); d.setString(4,payout.toPlainString()); d.setString(5,itemBlob); d.setLong(6,System.currentTimeMillis()); d.executeUpdate();
                 }
                 try(PreparedStatement u=connection.prepareStatement("UPDATE orders SET remaining=?,reserved=?,status=?,expires_at=expires_at WHERE id=? AND status='OPEN'")) {
