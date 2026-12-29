@@ -75,7 +75,7 @@ public final class OrderService {
             if(offered.getAmount()==amount)supplier.getInventory().setItemInMainHand(null);
             else {offered.setAmount(offered.getAmount()-amount);supplier.getInventory().setItemInMainHand(offered);}
             try {
-                repository.completeDelivery(id,supplier.getUniqueId(),amount,gross,ItemRules.encode(transfer));
+                long deliveryId=repository.completeDelivery(id,supplier.getUniqueId(),amount,gross,ItemRules.encode(transfer));
             } catch(Exception ex) {
                 Map<Integer,ItemStack> leftovers=supplier.getInventory().addItem(transfer);
                 leftovers.values().forEach(item->supplier.getWorld().dropItemNaturally(supplier.getLocation(),item));
