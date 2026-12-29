@@ -107,25 +107,51 @@ public final class OrderRepository implements AutoCloseable {
         } catch(SQLException ex){connection.rollback();throw ex;} finally{connection.setAutoCommit(true);}
     }
 
-    public synchronized long completeDelivery(long orderId, UUID supplier, int amount, BigDecimal payout, String itemBlob) throws SQLException {
+    public synchronized long completeDelivery(long orderId, UUID supplier, int amount, BigDecimal gross, String itemBlob) throws SQLException {
         connection.setAutoCommit(false);
-        try(PreparedStatement p=connection.prepareStatement("SELECT remaining,price_each,reserved,status FROM orders WHERE id=?")) {
-            p.setLong(1,orderId); try(ResultSet r=p.executeQuery()) {
-                if(!r.next() || !r.getString("status").equals("OPEN") || amount<1 || amount>r.getInt("remaining")) throw new SQLException("Order no longer available");
+        try(PreparedStatement p=connection.prepareStatement("SELECT remaining,reserved,status FROM orders WHERE id=?")) {
+            p.setLong(1,orderId);
+            try(ResultSet r=p.executeQuery()) {
+                if(!r.next() || !r.getString("status").equals("OPEN") || amount<1 || amount>r.getInt("remaining"))
+                    throw new SQLException("Order no longer available");
                 int remaining=r.getInt("remaining")-amount;
-                BigDecimal reserve=new BigDecimal(r.getString("reserved")).subtract(payout);
+                BigDecimal reserve=new BigDecimal(r.getString("reserved")).subtract(gross);
                 if(reserve.signum()<0) throw new SQLException("Reserved balance underflow");
-                long deliveryId;\n                try(PreparedStatement d=connection.prepareStatement("INSERT INTO deliveries(order_id,supplier,amount,total,item_blob,state,created_at) VALUES(?,?,?,?,?,'PENDING',?)", Statement.RETURN_GENERATED_KEYS)) {
-                    d.setLong(1,orderId); d.setString(2,supplier.toString()); d.setInt(3,amount); d.setString(4,payout.toPlainString()); d.setString(5,itemBlob); d.setLong(6,System.currentTimeMillis()); d.executeUpdate();
+                long deliveryId;
+                try(PreparedStatement d=connection.prepareStatement(
+                        "INSERT INTO deliveries(order_id,supplier,amount,total,item_blob,state,created_at) VALUES(?,?,?,?,?,'PENDING',?)",
+                        Statement.RETURN_GENERATED_KEYS)) {
+                    d.setLong(1,orderId); d.setString(2,supplier.toString()); d.setInt(3,amount);
+                    d.setString(4,gross.toPlainString()); d.setString(5,itemBlob); d.setLong(6,System.currentTimeMillis());
+                    d.executeUpdate();
+                    try(ResultSet keys=d.getGeneratedKeys()) {
+                        if(!keys.next()) throw new SQLException("No delivery id returned");
+                        deliveryId=keys.getLong(1);
+                    }
                 }
-                try(PreparedStatement u=connection.prepareStatement("UPDATE orders SET remaining=?,reserved=?,status=?,expires_at=expires_at WHERE id=? AND status='OPEN'")) {
-                    u.setInt(1,remaining); u.setString(2,reserve.toPlainString()); u.setString(3,remaining==0?"FILLED":"OPEN"); u.setLong(4,orderId);
-                    if(u.executeUpdate()!=1)throw new SQLException("Concurrent order update");
+                try(PreparedStatement u=connection.prepareStatement(
+                        "UPDATE orders SET remaining=?,reserved=?,status=? WHERE id=? AND status='OPEN'")) {
+                    u.setInt(1,remaining); u.setString(2,reserve.toPlainString());
+                    u.setString(3,remaining==0?"FILLED":"OPEN"); u.setLong(4,orderId);
+                    if(u.executeUpdate()!=1) throw new SQLException("Concurrent order update");
                 }
-                transaction(orderId,supplier,"PAYOUT",payout);
+                transaction(orderId,supplier,"PAYOUT_PENDING",gross);
                 connection.commit();
+                return deliveryId;
             }
-        } catch(SQLException ex){connection.rollback();throw ex;} finally{connection.setAutoCommit(true);}
+        } catch(SQLException ex) {
+            connection.rollback();
+            throw ex;
+        } finally {
+            connection.setAutoCommit(true);
+        }
+    }
+
+    public synchronized void markDeliveryPaid(long deliveryId) throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("UPDATE deliveries SET state='PAID' WHERE id=? AND state='PENDING'")) {
+            p.setLong(1,deliveryId);
+            if(p.executeUpdate()!=1) throw new SQLException("Delivery is not pending");
+        }
     }
 
     public synchronized List<Order> expired() throws SQLException {
