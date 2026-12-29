@@ -28,13 +28,13 @@ public final class OrdersCommand implements CommandExecutor, TabCompleter {
                 catch(IllegalStateException ex){send(sender,ex.getMessage().equals("max-orders")?"max-orders":"insufficient-funds");}
                 catch(Exception ex){plugin.getLogger().severe("Create order failed: "+ex.getMessage());send(sender,"generic-error");}
             }
-            case "own" -> {
+            case "search" -> {\n                if(!(sender instanceof Player p)){send(sender,"player-only");return true;}\n                if(!p.hasPermission("funorders.use")){send(sender,"no-permission");return true;}\n                if(args.length<2){send(sender,"usage");return true;}\n                String material=args[1].toUpperCase(java.util.Locale.ROOT);\n                if(org.bukkit.Material.matchMaterial(material)==null){send(sender,"invalid-item");return true;}\n                try{var found=service.list(material).stream().limit(10).toList();if(found.isEmpty())p.sendMessage(mini.deserialize("<gray>No open orders for "+material+"."));else p.sendMessage(mini.deserialize("<aqua>Orders for "+material+": <white>"+found.stream().map(o->"#"+o.id()+" "+o.remaining()+"x @ "+o.priceEach()).toList()));}\n                catch(Exception ex){send(sender,"generic-error");}\n            }\n            case "own" -> {
                 if(!(sender instanceof Player p)){send(sender,"player-only");return true;}
                 try{p.sendMessage(mini.deserialize("<aqua>Your open orders: <white>"+service.own(p.getUniqueId()).stream().map(o->"#"+o.id()+" "+o.material()+" "+o.remaining()+"/"+o.amount()).toList()));}
                 catch(Exception ex){send(sender,"generic-error");}
             }
             case "cancel" -> {
-                if(!(sender instanceof Player p)||args.length<2){send(sender,"usage");return true;}
+                if(!(sender instanceof Player p)||args.length<2){send(sender,"usage");return true;}\n                if(!p.hasPermission("funorders.use")){send(sender,"no-permission");return true;}
                 try{if(service.cancel(p,Long.parseLong(args[1])))sender.sendMessage(mini.deserialize("<green>Order cancelled and remaining funds refunded."));else send(sender,"not-found");}
                 catch(Exception ex){send(sender,"generic-error");}
             }
@@ -47,7 +47,7 @@ public final class OrdersCommand implements CommandExecutor, TabCompleter {
         return true;
     }
     @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args){
-        if(args.length==1)return List.of("create","own","cancel","reload").stream().filter(s->s.startsWith(args[0].toLowerCase())).toList();
+        if(args.length==1)return List.of("create","search","own","cancel","reload").stream().filter(s->s.startsWith(args[0].toLowerCase())).toList();
         return List.of();
     }
 }
