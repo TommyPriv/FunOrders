@@ -46,7 +46,7 @@ public final class OrderService {
         if(!economy.withdraw(player.getUniqueId(),reserve))throw new IllegalStateException("insufficient-funds");
         try {
             long expiry=System.currentTimeMillis()+plugin.getConfig().getLong("orders.expiry-hours",168)*3_600_000L;
-            return repository.create(player.getUniqueId(),hand.getType().name(),amount,unit,expiry,reserve);
+            ItemStack prototype=hand.clone();prototype.setAmount(1);\n            return repository.create(player.getUniqueId(),hand.getType().name(),amount,unit,expiry,reserve,ItemRules.encode(prototype));
         } catch(Exception ex) {
             if(!economy.deposit(player.getUniqueId(),reserve))
                 plugin.getLogger().severe("Create rollback refund failed for "+player.getUniqueId()+" amount "+reserve);
@@ -67,7 +67,7 @@ public final class OrderService {
             if(!plugin.getConfig().getBoolean("orders.allow-partial-deliveries",true)&&amount!=order.remaining())return false;
             ItemStack offered=supplier.getInventory().getItemInMainHand();
             Material expected=Material.matchMaterial(order.material());
-            if(expected==null||offered.getType()!=expected||offered.getAmount()<amount)return false;
+            if(expected==null||offered.getType()!=expected||offered.getAmount()<amount)return false;\n            ItemStack prototype=offered.clone();prototype.setAmount(1);\n            if(!order.itemData().isEmpty()&&!ItemRules.encode(prototype).equals(order.itemData()))return false;\n            Set<String> blocked=new HashSet<>(plugin.getConfig().getStringList("orders.blocked-materials"));\n            Set<String> allowed=new HashSet<>(plugin.getConfig().getStringList("orders.allowed-materials"));\n            if(!ItemRules.valid(offered,blocked,allowed,!plugin.getConfig().getBoolean("orders.exclude-shulker-contents",true)))return false;
             ItemStack transfer=offered.clone();transfer.setAmount(amount);
             BigDecimal gross=order.priceEach().multiply(BigDecimal.valueOf(amount)).setScale(2,RoundingMode.UNNECESSARY);
             BigDecimal feeRate=decimal("orders.fee-percent","0.0");
