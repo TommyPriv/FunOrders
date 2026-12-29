@@ -88,7 +88,9 @@ public final class OrderService {
                 leftovers.values().forEach(item->supplier.getWorld().dropItemNaturally(supplier.getLocation(),item));
                 throw ex;
             }
+            repository.beginDeliveryPayout(deliveryId);
             if(payout.signum()>0&&!economy.deposit(supplier.getUniqueId(),payout)) {
+                repository.resetDeliveryPayout(deliveryId);
                 plugin.getLogger().severe("Payout failed for delivery on order #"+id+"; delivery remains PENDING for staff reconciliation.");
                 return false;
             }
