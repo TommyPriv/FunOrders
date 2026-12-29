@@ -27,6 +27,8 @@ class OrderRepositoryTest {
                     System.currentTimeMillis()+60_000,new BigDecimal("6400.00"),"item-prototype");
             long delivery=db.completeDelivery(id,seller,16,new BigDecimal("1600.00"),"dGVzdA==");
             assertEquals(48,db.find(id).orElseThrow().remaining());
+            db.beginDeliveryPayout(delivery);
+            assertThrows(java.sql.SQLException.class,()->db.beginDeliveryPayout(delivery));
             db.markDeliveryPaid(delivery);
         }
         try(OrderRepository db=open()) {
