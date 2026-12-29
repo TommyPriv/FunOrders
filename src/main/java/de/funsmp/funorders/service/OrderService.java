@@ -91,7 +91,7 @@ public final class OrderService {
         } finally {inFlight.remove(id);}
     }
 
-    public List<Order> list(String material)throws SQLException{return repository.openOrders(material,100);}
+    public List<Order> list(String material)throws SQLException{return list(material,"newest");}\n    public List<Order> list(String material,String sort)throws SQLException{return repository.openOrders(material,100,sort);}
     public List<Order> own(UUID uuid)throws SQLException{return repository.own(uuid);}
     public void expire() {
         try {
