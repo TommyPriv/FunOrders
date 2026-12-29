@@ -162,10 +162,24 @@ public final class OrderRepository implements AutoCloseable {
         }
     }
 
-    public synchronized void markDeliveryPaid(long deliveryId) throws SQLException {
-        try(PreparedStatement p=connection.prepareStatement("UPDATE deliveries SET state='PAID' WHERE id=? AND state='PENDING'")) {
+    public synchronized void beginDeliveryPayout(long deliveryId) throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("UPDATE deliveries SET state='PROCESSING' WHERE id=? AND state='PENDING'")) {
             p.setLong(1,deliveryId);
-            if(p.executeUpdate()!=1) throw new SQLException("Delivery is not pending");
+            if(p.executeUpdate()!=1) throw new SQLException("Delivery payout is already being processed or settled");
+        }
+    }
+
+    public synchronized void markDeliveryPaid(long deliveryId) throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("UPDATE deliveries SET state='PAID' WHERE id=? AND state='PROCESSING'")) {
+            p.setLong(1,deliveryId);
+            if(p.executeUpdate()!=1) throw new SQLException("Delivery payout is not processing");
+        }
+    }
+
+    public synchronized void resetDeliveryPayout(long deliveryId) throws SQLException {
+        try(PreparedStatement p=connection.prepareStatement("UPDATE deliveries SET state='PENDING' WHERE id=? AND state='PROCESSING'")) {
+            p.setLong(1,deliveryId);
+            if(p.executeUpdate()!=1) throw new SQLException("Delivery payout is not processing");
         }
     }
 
