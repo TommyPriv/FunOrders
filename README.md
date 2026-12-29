@@ -6,7 +6,7 @@ FunOrders is a Paper plugin for player-created item purchase orders. Buyers pre-
 
 - Persistent SQLite order book with UUID player identities, delivery and transaction records.
 - Full upfront reservation, partial delivery, cancellation and expiry refunds.
-- Inventory GUI built with standard Bukkit inventories for Java and Bedrock clients (Geyser/Floodgate).
+- Inventory GUI built with standard Bukkit inventories for Java and Bedrock clients (Geyser/Floodgate), including guided chat input for creating orders.
 - Configurable limits, prices, expiry, material filters and MiniMessage messages.
 - Vault economy integration; no separate currency.
 
@@ -45,7 +45,7 @@ The database is stored at `plugins/FunOrders/orders.db` using SQLite WAL mode.
 
 ## Vault
 
-Vault is a soft dependency at runtime. A Vault-compatible provider is required for monetary operations. The plugin withdraws the full order budget at creation, then deposits payouts and refunds through Vault. Vault exposes double-based transactions rather than an idempotent transaction API, so no plugin can guarantee mathematically exactly-once settlement across a process crash between a successful Vault deposit and the SQLite state update. Review server logs and pending delivery records after an economy-provider failure before manually retrying.
+Vault is a soft dependency at runtime. A Vault-compatible provider is required for monetary operations. The plugin withdraws the full order budget at creation, then deposits payouts and refunds through Vault. Vault exposes double-based transactions rather than an idempotent transaction API, so no plugin can guarantee mathematically exactly-once settlement across a process crash between a successful Vault deposit and the SQLite state update. A durable PROCESSING state prevents automatic replays after an ambiguous crash. Review server logs and the SQLite `deliveries` table after an economy-provider failure; do not retry a PROCESSING payout until the provider balance has been checked.
 
 ## Configuration
 
