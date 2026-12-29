@@ -21,11 +21,13 @@ public final class EconomyService {
 
     public boolean withdraw(UUID player, BigDecimal amount) {
         valid(amount);
+        if(provider==null)hook();
         return provider != null && provider.withdrawPlayer(Bukkit.getOfflinePlayer(player), amount.doubleValue()).transactionSuccess();
     }
 
     public boolean deposit(UUID player, BigDecimal amount) {
         valid(amount);
+        if(provider==null)hook();
         return provider != null && provider.depositPlayer(Bukkit.getOfflinePlayer(player), amount.doubleValue()).transactionSuccess();
     }
 
