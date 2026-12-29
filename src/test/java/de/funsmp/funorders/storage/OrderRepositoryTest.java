@@ -54,6 +54,8 @@ class OrderRepositoryTest {
             assertEquals(new BigDecimal("4800.00"),refunds.getFirst().amount());
             db.beginRefund(refunds.getFirst().id());
             assertThrows(java.sql.SQLException.class,()->db.beginRefund(refunds.getFirst().id()));
+            db.resetRefundPending(refunds.getFirst().id());
+            db.beginRefund(refunds.getFirst().id());
             db.markRefundPaid(refunds.getFirst().id());
             assertTrue(db.pendingRefunds().isEmpty());
         }
