@@ -2,15 +2,19 @@ name: FunOrders
 version: 1.0.0
 main: de.funsmp.funorders.FunOrdersPlugin
 api-version: '26.4'
-depend: []
-softdepend: [Vault, floodgate]
+depend: [Vault, FunEconomy]
+softdepend: [floodgate]
 commands:
   orders:
     description: Open the player order market
-    usage: /orders [create|own|cancel|reload]
+    usage: "/orders [create|own|cancel|reload]"
     permission: funorders.use
 permissions:
-  funorders.use: {default: true}
-  funorders.create: {default: true}
-  funorders.admin: {default: op}
-  funorders.admin.reload: {default: op}
+  funorders.use:
+    default: true
+  funorders.create:
+    default: true
+  funorders.admin:
+    default: op
+  funorders.admin.reload:
+    default: op
